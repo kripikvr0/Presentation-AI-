@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neural Network Monochrome Fixed</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap');
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        html, body {
+            background: transparent;
+            color: #3d3929;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            position: fixed;
+        }
+        
+        #app {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            /* Safe padding supaya konten tidak mentok atas/bawah */
+            padding-bottom: 5vh; 
+        }
+        
+        #container {
+            position: relative;
+            width: 90vw;
+            max-width: 1400px;
+            aspect-ratio: 16 / 9;
+            max-height: 80vh;
+            background: transparent;
+        }
+        
+        #canvas {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 1;
+            image-rendering: crisp-edges; 
+        }
+        
+        .neuron {
+            position: absolute;
+            width: clamp(10px, 1.5vmin, 18px);
+            height: clamp(10px, 1.5vmin, 18px);
+            border: 1.5px solid rgba(61, 57, 41, 0.15);
+            border-radius: 50%;
+            background: #fbfaf8;
+            z-index: 10;
+            transform: translate(-50%, -50%) scale(0.8);
+            opacity: 0.2;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .neuron.active { 
+            opacity: 1; 
+            transform: translate(-50%, -50%) scale(1.1);
+            border-color: #d97757;
+            background: rgba(217, 119, 87, 0.1);
+            box-shadow: 0 0 12px rgba(217, 119, 87, 0.3);
+        }
+        
+        .label {
+            position: absolute;
+            color: #3d3929;
+            z-index: 20;
+            opacity: 0;
+            transition: opacity 0.8s ease, transform 0.8s ease;
+            text-transform: uppercase;
+            text-align: center;
+            white-space: nowrap;
+            font-size: 9px;
+            font-weight: 600;
+            letter-spacing: 0.1em;
+        }
+        
+        .label.active { 
+            opacity: 0.6; 
+            transform: translate(-50%, 0);
+        }
+        
+        /* Typography System */
+        h1 {
+            font-size: clamp(18px, 2.5vw, 32px);
+            font-weight: 300;
+            font-style: italic;
+            font-family: 'Playfair Display', serif;
+            letter-spacing: 0.05em;
+            margin: 0;
+            color: #3d3929;
+        }
+        h2 {
+            font-size: clamp(10px, 1vw, 14px);
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.3em;
+            color: #d97757;
+            margin-bottom: 8px;
+            opacity: 0.8;
+        }
+            letter-spacing: 0.15em;
+            margin: 0 0 0.3em 0;
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+        }
+        p {
+            font-size: clamp(8px, 0.8vw, 11px);
+            letter-spacing: 0.1em;
+            opacity: 0.7;
+        }
+        
+        /* Positioning */
+        #main-title { top: -2%; left: 50%; transform: translate(-50%, -10px); }
+        #main-title.active { transform: translate(-50%, 0); }
+        
+        /* Sejajarkan dengan layer neuron pertama (12%) dan terakhir (88%) */
+        #input-label { top: 12%; left: 12%; transform: translate(-50%, -10px); }
+        #output-label { top: 12%; left: 88%; transform: translate(-50%, -10px); }
+        #input-label.active, #output-label.active { transform: translate(-50%, 0); }
+        
+        #deep-top {
+            top: 12%; left: 50%;
+            transform: translate(-50%, -10px);
+            position: relative;
+            padding: 0 4%;
+        }
+        #deep-top.active { transform: translate(-50%, 0); }
+        #deep-top::before, #deep-top::after {
+            content: ''; position: absolute; top: 50%;
+            width: 4vw; min-width: 20px; height: 1px; 
+            background: rgba(255, 255, 255, 0.3);
+        }
+        #deep-top::before { left: 0; transform: translateX(-100%); }
+        #deep-top::after { right: 0; transform: translateX(100%); }
+        
+        #deep-bottom { bottom: 5%; left: 50%; transform: translate(-50%, 10px); }
+        #deep-bottom.active { transform: translate(-50%, 0); }
+        
+        #bracket-top, #bracket-bottom {
+            position: absolute; left: 50%;
+            width: 45%; /* Menutupi area hidden layers */
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            opacity: 0; transition: opacity 1s ease;
+        }
+        #bracket-top {
+            transform: translateX(-50%); top: 22%; height: 3%; border-bottom: none;
+        }
+        #bracket-bottom {
+            transform: translateX(-50%); bottom: 18%; height: 4%; border-top: none;
+        }
+        #bracket-top.active, #bracket-bottom.active { opacity: 1; }
+        
+        /* Controls - Fix nabrak text di PC */
+        .controls {
+            position: fixed; 
+            bottom: 4vh; /* Kunci fix, menempel di layar bawah, bukan container */
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex; gap: clamp(12px, 2vw, 24px);
+            z-index: 100;
+        }
+        button {
+            padding: clamp(10px, 1.5vh, 14px) clamp(24px, 4vw, 40px);
+            background: rgba(255, 255, 255, 0.03); 
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #fff; cursor: pointer;
+            font-size: clamp(10px, 1.1vw, 13px);
+            letter-spacing: 0.2em; font-weight: 600;
+            text-transform: uppercase; transition: all 0.3s ease;
+            border-radius: 4px; backdrop-filter: blur(4px);
+        }
+        button:hover { 
+            background: rgba(255, 255, 255, 0.15); border-color: #fff; 
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.3);
+        }
+        
+        /* Layout Khusus HP / PORTRAIT MODE */
+        @media (orientation: portrait) {
+            #container { 
+                width: 95vw; 
+                /* Buat lebih tinggi memanjang ke bawah supaya lega */
+                aspect-ratio: 3 / 4.5; 
+                max-height: 80vh;
+            }
+            #main-title { top: 0%; }
+            #input-label, #output-label, #deep-top { top: 10%; }
+            #deep-top { padding: 0 2%; width: 45%; }
+            #deep-top::before, #deep-top::after { width: 10vw; }
+            #bracket-top { top: 18%; width: 55%; }
+            #bracket-bottom { bottom: 14%; width: 55%; }
+            #deep-bottom { bottom: 2%; }
+            .controls { bottom: 3vh; }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div id="container">
+            <canvas id="canvas"></canvas>
+            
+            <div class="label" id="main-title"><h1>NEURAL NETWORK</h1></div>
+            <div class="label" id="input-label"><h2>INPUT</h2><p>DATA INPUT</p></div>
+            <div class="label" id="deep-top"><h2>DEEP LEARNING</h2><p>PROCESSING & PATTERN RECOGNITION</p></div>
+            <div class="label" id="output-label"><h2>OUTPUT</h2><p>AI DECISION<br>& RESULT</p></div>
+            <div class="label" id="deep-bottom"><h2>DEEP LEARNING</h2><p>PROCESSING & PATTERN RECOGNITION</p></div>
+            
+            <div id="bracket-top"></div>
+            <div id="bracket-bottom"></div>
+        </div>
+    </div>
+    
+    <div class="controls">
+        <button onclick="start()">INITIALIZE</button>
+        <button onclick="reset()">RESET</button>
+    </div>
+
+    <script>
+        const cvs = document.getElementById('canvas');
+        const ctx = cvs.getContext('2d');
+        const container = document.getElementById('container');
+        let neurons = [], connections = [], inputs = [], flowingSignals = [];
+        let isRunning = true;
+        
+        // Cukup sesuaikan ukuran canvas, tidak perlu re-create neurons
+        // karena logikanya sekarang menggunakan persentase dinamis
+        function resizeCanvas() {
+            const rect = container.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            cvs.width = rect.width * dpr; 
+            cvs.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        
+        function createNetwork() {
+            // Arsitektur Jaringan (Layer dan jumlah node)
+            const lx = [0.12, 0.31, 0.50, 0.69, 0.88]; // X koordinat dinamis (persentase)
+            const ly = [
+                [0.32, 0.39, 0.46, 0.53, 0.60, 0.67], // Input (6)
+                [0.30, 0.38, 0.46, 0.54, 0.62, 0.70], // Hidden 1 (6)
+                [0.30, 0.38, 0.46, 0.54, 0.62, 0.70], // Hidden 2 (6)
+                [0.35, 0.45, 0.55, 0.65],             // Hidden 3 (4)
+                [0.40, 0.50, 0.60]                    // Output (3)
+            ];
+            // Efek organik (acak posisi sedikit)
+            const ox = [
+                [0, 0.01, -0.01, 0.015, -0.008, 0.005],
+                [-0.015, 0.012, -0.008, 0.018, -0.012, 0.008],
+                [0.012, -0.015, 0.008, -0.018, 0.012, -0.008],
+                [-0.012, 0.015, -0.006, 0.010],
+                [0.008, -0.012, 0.006]
+            ];
+            
+            neurons = []; connections = []; inputs = []; flowingSignals = [];
+            document.querySelectorAll('.neuron').forEach(e => e.remove());
+            
+            // 1. Buat Node (Simpan koordinat sebagai rasio 0.0 - 1.0)
+            lx.forEach((xRatio, layerIdx) => {
+                ly[layerIdx].forEach((yRatio, nodeIdx) => {
+                    let finalX = xRatio + ox[layerIdx][nodeIdx];
+                    let finalY = yRatio;
+                    
+                    const el = document.createElement('div');
+                    el.className = 'neuron';
+                    el.style.left = (finalX * 100) + '%';
+                    el.style.top = (finalY * 100) + '%';
+                    container.appendChild(el);
+                    
+                    neurons.push({ nx: finalX, ny: finalY, l: layerIdx, el: el });
+                });
+            });
+            
+            // 2. Buat Koneksi antar Layer
+            for (let i = 0; i < neurons.length; i++) {
+                for (let j = 0; j < neurons.length; j++) {
+                    if (neurons[i].l + 1 === neurons[j].l) {
+                        connections.push({ from: neurons[i], to: neurons[j], p: 0 });
+                    }
+                }
+            }
+            
+            // 3. Buat Garis Input Eksternal
+            inputs = neurons.filter(n => n.l === 0).map((n, i) => ({
+                snx: 0.02,                            // Start X
+                sny: n.ny + Math.sin(i * 0.9) * 0.05, // Start Y (melengkung)
+                cnx: 0.07,                            // Control X (bezier)
+                cny: n.ny + Math.cos(i * 0.9) * 0.02, // Control Y (bezier)
+                enx: n.nx - 0.015,                    // End X (nempel ke node)
+                eny: n.ny,                            // End Y
+                p: 0                                  // Progress
+            }));
+        }
+        
+        function renderLoop() {
+            if (!isRunning) return;
+            const rect = container.getBoundingClientRect();
+            const w = rect.width;
+            const h = rect.height;
+            
+            ctx.clearRect(0, 0, w, h);
+            ctx.lineCap = 'round';
+            
+            // Draw Inputs (Kalkulasi koordinat realtime berdasarkan w & h terbaru)
+            inputs.forEach(c => {
+                if (c.p > 0) {
+                    ctx.beginPath();
+                    ctx.strokeStyle = `rgba(255, 255, 255, ${0.5 * c.p})`;
+                    ctx.lineWidth = 1.5;
+                    
+                    let sx = c.snx * w, sy = c.sny * h;
+                    let cx = c.cnx * w, cy = c.cny * h;
+                    let ex = c.enx * w, ey = c.eny * h;
+                    
+                    ctx.moveTo(sx, sy);
+                    let curCx = sx + (cx - sx) * c.p; let curCy = sy + (cy - sy) * c.p;
+                    let curEx = sx + (ex - sx) * c.p; let curEy = sy + (ey - sy) * c.p;
+                    
+                    ctx.quadraticCurveTo(curCx, curCy, curEx, curEy); 
+                    ctx.stroke();
+                    
+                    if (c.p > 0.9) {
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+                        ctx.beginPath(); 
+                        ctx.moveTo(curEx+6, curEy); 
+                        ctx.lineTo(curEx-4, curEy-3); 
+                        ctx.lineTo(curEx-4, curEy+3); 
+                        ctx.fill();
+                    }
+                }
+            });
+            
+            // Draw Connections (Garis Node antar Node)
+            connections.forEach(c => {
+                if (c.p > 0) {
+                    ctx.beginPath();
+                    ctx.strokeStyle = `rgba(255, 255, 255, ${0.05 + c.p * 0.15})`;
+                    ctx.lineWidth = 0.8;
+                    
+                    let fromX = c.from.nx * w, fromY = c.from.ny * h;
+                    let toX = c.to.nx * w, toY = c.to.ny * h;
+                    
+                    ctx.moveTo(fromX, fromY);
+                    ctx.lineTo(fromX + (toX - fromX) * c.p, fromY + (toY - fromY) * c.p);
+                    ctx.stroke();
+                }
+            });
+
+            // Draw Data Flow Signals (Cahaya berjalan)
+            for (let i = flowingSignals.length - 1; i >= 0; i--) {
+                let s = flowingSignals[i];
+                s.progress += 0.015;
+                
+                if (s.progress >= 1) {
+                    flowingSignals.splice(i, 1);
+                    continue;
+                }
+                
+                let fromX = s.conn.from.nx * w, fromY = s.conn.from.ny * h;
+                let toX = s.conn.to.nx * w, toY = s.conn.to.ny * h;
+                
+                let curX = fromX + (toX - fromX) * s.progress;
+                let curY = fromY + (toY - fromY) * s.progress;
+                
+                ctx.beginPath();
+                ctx.arc(curX, curY, 1.5, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = '#ffffff';
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+
+            if (Math.random() < 0.2) {
+                let activeConns = connections.filter(c => c.p === 1);
+                if (activeConns.length > 0) {
+                    let randomConn = activeConns[Math.floor(Math.random() * activeConns.length)];
+                    flowingSignals.push({conn: randomConn, progress: 0});
+                }
+            }
+            
+            requestAnimationFrame(renderLoop);
+        }
+        
+        async function start() {
+            reset();
+            await sleep(400); document.getElementById('main-title').classList.add('active');
+            await sleep(500); ['input-label','deep-top','output-label'].forEach(id=>document.getElementById(id).classList.add('active'));
+            
+            await sleep(300);
+            await anim(800, p => { inputs.forEach(c => c.p = p); });
+            
+            await sleep(200);
+            for (let n of neurons.filter(n=>n.l===0)) { n.el.classList.add('active'); await sleep(60); }
+            
+            for (let l=0; l<4; l++) {
+                await sleep(300);
+                const conns = connections.filter(c=>c.from.l===l);
+                await anim(600, p => { conns.forEach(c => c.p = p); });
+                await sleep(100);
+                for (let n of neurons.filter(n=>n.l===l+1)) { n.el.classList.add('active'); await sleep(50); }
+            }
+            
+            await sleep(400);
+            document.getElementById('deep-bottom').classList.add('active');
+            document.getElementById('bracket-top').classList.add('active');
+            document.getElementById('bracket-bottom').classList.add('active');
+        }
+        
+        function anim(dur, fn) {
+            return new Promise(r => {
+                const st = Date.now();
+                const tick = () => {
+                    const p = Math.min((Date.now()-st)/dur, 1);
+                    const easeOut = p * (2 - p);
+                    fn(easeOut);
+                    if (p<1) requestAnimationFrame(tick); else r();
+                }; tick();
+            });
+        }
+        
+        function reset() {
+            document.querySelectorAll('.label').forEach(el=>el.classList.remove('active'));
+            document.getElementById('bracket-top').classList.remove('active');
+            document.getElementById('bracket-bottom').classList.remove('active');
+            neurons.forEach(n=>n.el&&n.el.classList.remove('active'));
+            connections.forEach(c=>c.p=0); 
+            inputs.forEach(c=>c.p=0);
+            flowingSignals = [];
+        }
+        
+        function sleep(ms) { return new Promise(r=>setTimeout(r,ms)); }
+        
+        // Inisialisasi
+        createNetwork();
+        resizeCanvas();
+        requestAnimationFrame(renderLoop);
+        
+        // Auto start
+        setTimeout(() => {
+            resizeCanvas(); // Pastikan ukuran update lagi
+            start();
+        }, 600);
+    </script>
+</body>
+</html>

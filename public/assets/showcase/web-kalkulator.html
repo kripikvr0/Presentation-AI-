@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap');
+        body { background: #09090b; color: #fff; display: flex; align-items: center; justify-content:center; height:100vh; margin:0; font-family: 'Inter', sans-serif; }
+        .calc { background: #141414; border: 1px solid #27272a; padding: 20px; border-radius: 20px; width: 300px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+        .display { background: #09090b; padding: 20px; text-align: right; font-size: 32px; border-radius: 10px; margin-bottom: 20px; border: 1px solid #27272a; color: #fff; overflow-x: auto; white-space: nowrap; }
+        .history { font-size: 14px; color: #737373; min-height: 20px; margin-bottom: 5px; }
+        .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        .key { background: #27272a; border: 0; color: #fff; padding: 15px; border-radius: 8px; cursor: pointer; transition: background 0.2s; font-size: 18px; outline: none; }
+        .key:active { transform: scale(0.95); }
+        .key:hover { background: #3f3f46; }
+        .key.op { background: #3b82f633; color: #60a5fa; }
+        .key.eq { background: #3b82f6; color: #fff; }
+    </style>
+</head>
+<body>
+    <div class="calc">
+        <div class="history" id="history"></div>
+        <div class="display" id="display">0</div>
+        <div class="keys" id="keys">
+            <button class="key op" data-action="clear">AC</button>
+            <button class="key op" data-action="toggle">±</button>
+            <button class="key op" data-action="percent">%</button>
+            <button class="key op" data-action="operator" data-val="/">÷</button>
+            <button class="key" data-val="7">7</button>
+            <button class="key" data-val="8">8</button>
+            <button class="key" data-val="9">9</button>
+            <button class="key op" data-action="operator" data-val="*">×</button>
+            <button class="key" data-val="4">4</button>
+            <button class="key" data-val="5">5</button>
+            <button class="key" data-val="6">6</button>
+            <button class="key op" data-action="operator" data-val="-">-</button>
+            <button class="key" data-val="1">1</button>
+            <button class="key" data-val="2">2</button>
+            <button class="key" data-val="3">3</button>
+            <button class="key op" data-action="operator" data-val="+">+</button>
+            <button class="key" data-val="0" style="grid-column: span 2;">0</button>
+            <button class="key" data-val=".">.</button>
+            <button class="key eq" data-action="calculate">=</button>
+        </div>
+    </div>
+    <script>
+        let cur = '0', prev = '', op = undefined;
+        const display = document.getElementById('display');
+        const history = document.getElementById('history');
+        
+        function updateDisplay() {
+            display.innerText = cur;
+            history.innerText = op ? `${prev} ${op}` : '';
+        }
+        
+        document.getElementById('keys').addEventListener('click', e => {
+            if(!e.target.matches('button')) return;
+            const btn = e.target;
+            const action = btn.dataset.action;
+            const val = btn.dataset.val;
+
+            if(!action) {
+                if(cur === '0') cur = val;
+                else cur += val;
+            } else if (action === 'operator') {
+                if(cur === '') return;
+                if(prev !== '') {
+                    cur = eval(prev + op + cur).toString();
+                }
+                op = val;
+                prev = cur;
+                cur = '';
+            } else if (action === 'calculate') {
+                if(cur === '' || prev === '') return;
+                cur = eval(prev + op + cur).toString();
+                op = undefined;
+                prev = '';
+            } else if (action === 'clear') {
+                cur = '0'; prev = ''; op = undefined;
+            }
+            updateDisplay();
+        });
+    </script>
+</body>
+</html>
